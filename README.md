@@ -128,7 +128,7 @@ powershell -ExecutionPolicy Bypass -File .\build.ps1
 dist\
 ├─ 墨读\                          可直接运行的便携目录
 ├─ 墨读-网页版.html                单文件网页版
-└─ 墨读-Markdown阅读器-v1.0.1.zip  发布压缩包
+└─ MoDu-v1.0.1-win-x64.zip        发布压缩包（ASCII 文件名，兼容 GitHub Release）
 ```
 
 可选参数：

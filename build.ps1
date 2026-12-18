@@ -7,7 +7,7 @@
     使用 Windows 自带的 .NET Framework C# 编译器编译原生外壳，生成：
       dist\墨读\                    可直接运行的便携目录
       dist\墨读-网页版.html          单文件网页版
-      dist\墨读-Markdown阅读器-v*.zip 压缩包
+      dist\MoDu-v*-win-x64.zip       压缩包（ASCII 文件名，兼容 GitHub Release）
 
     首次构建会下载 Microsoft.Web.WebView2 NuGet 包。离线环境可以提前
     准备好包含以下三个文件的目录，并通过 -WebView2Dir 传入：
@@ -266,7 +266,7 @@ Copy-Item -LiteralPath $singlePath -Destination $OutDir -Force
 
 # ---------- 打包 ----------
 
-$zipPath = Join-Path $DistRoot ("墨读-Markdown阅读器-v{0}.zip" -f $displayVersion)
+$zipPath = Join-Path $DistRoot ("MoDu-v{0}-win-x64.zip" -f $displayVersion)
 if (-not $NoZip) {
     Compress-Archive -Path $OutDir -DestinationPath $zipPath -CompressionLevel Optimal -Force
     Write-Host "==> 已生成：$zipPath"

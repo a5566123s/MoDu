@@ -36,6 +36,10 @@
     </div>
   </div>
   <div class="topbar-actions">
+    <button id="newBtn" class="btn btn-ghost new-doc-btn" title="新建空白 Markdown (Ctrl+N)">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
+      <span>新建</span>
+    </button>
     <button id="editBtn" class="btn btn-ghost edit-toggle" title="编辑当前文档 (Ctrl+E)" hidden>
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16Z"/><path d="m13.5 6.5 4 4"/></svg>
       <span>编辑</span>
@@ -88,6 +92,7 @@
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2Z"/></svg>
             打开 Markdown 文件
           </button>
+          <button class="btn btn-ghost btn-lg" id="emptyNewBtn">新建空白</button>
           <button class="btn btn-ghost btn-lg" id="sampleBtn">看看示例</button>
         </div>
         <div class="empty-hint">

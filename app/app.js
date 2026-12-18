@@ -25,6 +25,7 @@
     filePath: '',
     baseUrl: '',
     rawSource: '',
+    isNewDoc: false,
     title: '',
     meta: {},
     headings: [],
@@ -34,6 +35,7 @@
     sourceMode: false,
     editFrontMatterRaw: '',
     editBodyMarkdown: '',
+    editInitialHtml: '',
     saving: false,
     pendingSave: null,
     editorRange: null,
@@ -100,7 +102,9 @@
     els.filePill = $('#filePill');
     els.openBtn = $('#openBtn');
     els.emptyOpen = $('#emptyOpen');
+    els.emptyNewBtn = $('#emptyNewBtn');
     els.sampleBtn = $('#sampleBtn');
+    els.newBtn = $('#newBtn');
     els.editBtn = $('#editBtn');
     els.editBar = $('#editBar');
     els.editTools = $('.edit-tools', els.editBar);
@@ -265,7 +269,9 @@
   function bindEvents() {
     els.openBtn.addEventListener('click', openFile);
     els.emptyOpen.addEventListener('click', openFile);
+    els.emptyNewBtn.addEventListener('click', createNewDocument);
     els.sampleBtn.addEventListener('click', openSample);
+    els.newBtn.addEventListener('click', createNewDocument);
     els.homeBtn.addEventListener('click', showEmpty);
     els.fileInput.addEventListener('change', function () {
       if (this.files && this.files[0]) readLocalFile(this.files[0]);
@@ -374,6 +380,11 @@
     if (mod && (e.key === 'o' || e.key === 'O')) {
       e.preventDefault();
       openFile();
+      return;
+    }
+    if (mod && (e.key === 'n' || e.key === 'N')) {
+      e.preventDefault();
+      createNewDocument();
       return;
     }
     if (mod && (e.key === 'f' || e.key === 'F')) {
@@ -517,6 +528,14 @@
     });
   }
 
+  function createNewDocument() {
+    if (!canLeaveEditing()) return;
+    openText('', '未命名.md', { baseUrl: '', path: '' });
+    state.isNewDoc = true;
+    enterEditMode();
+    toast('已新建空白 Markdown，保存时选择位置');
+  }
+
   /* ------------------------------------------------------------
      渲染
      ------------------------------------------------------------ */
@@ -559,6 +578,7 @@
     state.filePath = opts.path || '';
     state.baseUrl = opts.baseUrl || '';
     state.rawSource = text;
+    state.isNewDoc = false;
     state.meta = parsed.meta || {};
 
     var html = '';
@@ -1108,6 +1128,7 @@
     state.fileName = '';
     state.baseUrl = '';
     state.rawSource = '';
+    state.isNewDoc = false;
     state.title = '';
     state.headings = [];
     state.activeId = '';
@@ -1184,6 +1205,7 @@
     state.sourceMode = false;
     state.editFrontMatterRaw = '';
     state.editBodyMarkdown = '';
+    state.editInitialHtml = '';
     state.saving = false;
     state.pendingSave = null;
     state.editorRange = null;
@@ -1191,6 +1213,7 @@
     els.article.classList.remove('editing');
     els.content.removeAttribute('contenteditable');
     els.content.removeAttribute('spellcheck');
+    els.content.removeAttribute('data-placeholder');
     els.content.hidden = false;
     els.sourceEditor.hidden = true;
     els.editBar.hidden = true;
@@ -1229,6 +1252,7 @@
     els.sourceEditor.hidden = true;
     els.content.setAttribute('contenteditable', 'true');
     els.content.setAttribute('spellcheck', 'false');
+    els.content.setAttribute('data-placeholder', '开始写 Markdown…');
     els.editBtn.classList.add('active');
     var label = els.editBtn.querySelector('span');
     if (label) label.textContent = '完成';
@@ -1236,6 +1260,7 @@
     els.sourceToggle.textContent = '源码';
     document.body.classList.remove('source-mode');
     renderEditableBody(state.editBodyMarkdown);
+    state.editInitialHtml = els.content.innerHTML;
     closeMobileSidebar();
     els.content.focus();
     toast('编辑模式：点击「保存」或按 Ctrl+S 保存');
@@ -1348,6 +1373,7 @@
 
   function runEditCommand(cmd, value) {
     if (!state.editing || state.sourceMode) return;
+    var before = els.content.innerHTML;
     focusEditor();
     if (cmd === 'formatBlock') {
       try { document.execCommand('formatBlock', false, value || 'p'); } catch (e) {}
@@ -1364,7 +1390,7 @@
     }
     els.content.focus();
     syncEditorRange();
-    state.editDirty = true;
+    if (els.content.innerHTML !== before) state.editDirty = true;
   }
 
   function toggleEditing() {
@@ -1376,11 +1402,17 @@
   function cancelEditing() {
     if (!state.editing) return;
     if (state.editDirty && !window.confirm('放弃未保存的修改？')) return;
+    var isNew = state.isNewDoc;
     var text = state.rawSource;
     var name = state.fileName;
     var path = state.filePath;
     var base = state.baseUrl;
     exitEditModeUI();
+    if (isNew) {
+      showEmpty();
+      toast('已取消新建');
+      return;
+    }
     openText(text, name, { baseUrl: base, path: path });
     toast('已取消编辑');
   }
@@ -1500,12 +1532,28 @@
 
   function saveEditedDocument() {
     if (!state.editing || state.saving) return;
+    if (!state.editDirty) {
+      exitEditingWithoutChanges();
+      return;
+    }
     var fullText;
     if (state.sourceMode) {
       fullText = els.sourceEditor.value;
+      if (fullText === state.rawSource) {
+        exitEditingWithoutChanges();
+        return;
+      }
     } else {
+      if (els.content.innerHTML === state.editInitialHtml) {
+        exitEditingWithoutChanges();
+        return;
+      }
       state.editBodyMarkdown = htmlToMarkdown();
       fullText = state.editFrontMatterRaw + state.editBodyMarkdown;
+      if (fullText === state.rawSource) {
+        exitEditingWithoutChanges();
+        return;
+      }
     }
 
     state.saving = true;
@@ -1558,6 +1606,22 @@
     exitEditModeUI();
     openText(text, name || '未命名.md', { baseUrl: baseUrl || '', path: path || '' });
     toast(downloaded ? '已下载编辑后的 Markdown 副本' : '已保存');
+  }
+
+  function exitEditingWithoutChanges() {
+    var isNew = state.isNewDoc;
+    var text = state.rawSource;
+    var name = state.fileName;
+    var path = state.filePath;
+    var base = state.baseUrl;
+    exitEditModeUI();
+    if (isNew && !text.trim()) {
+      showEmpty();
+      toast('已退出编辑');
+      return;
+    }
+    openText(text, name, { baseUrl: base || '', path: path || '' });
+    toast('没有修改，未写入文件');
   }
 
   /* ------------------------------------------------------------

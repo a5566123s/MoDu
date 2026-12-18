@@ -768,6 +768,8 @@ body.width-wide { --content-width: 940px; }
 
 .edit-toggle { height: 36px; padding: 0 12px; }
 .edit-toggle svg { width: 15px; height: 15px; }
+.new-doc-btn { height: 36px; padding: 0 12px; }
+.new-doc-btn svg { width: 15px; height: 15px; }
 .edit-toggle.active { background: var(--accent-soft); border-color: var(--accent); color: var(--accent); }
 
 .edit-bar {
@@ -842,6 +844,11 @@ body.source-mode .edit-actions { margin-left: 0; width: 100%; justify-content: f
 }
 .markdown-body[contenteditable="true"] > :first-child { margin-top: 0; }
 .markdown-body[contenteditable="true"] > :last-child { margin-bottom: 0; }
+.markdown-body[contenteditable="true"]:empty::before {
+  content: attr(data-placeholder);
+  color: var(--muted);
+  pointer-events: none;
+}
 .markdown-body[contenteditable="true"] pre {
   margin: 1.5em 0;
   padding: 14px 16px;
@@ -1129,6 +1136,8 @@ body.dragging::after {
   .edit-bar { padding: 8px 12px; }
   .edit-toggle { width: 36px; padding: 0; }
   .edit-toggle span { display: none; }
+  .new-doc-btn { width: 36px; padding: 0; }
+  .new-doc-btn span { display: none; }
   .empty { padding: 9vh 22px 10vh; }
   .empty h1 { font-size: 30px; }
 }
@@ -1147,6 +1156,7 @@ body.dragging::after {
   .markdown-body[contenteditable="true"] { padding: 18px 16px; }
   .source-editor { padding: 16px; font-size: 12.5px; }
   .edit-fmt, .edit-select { height: 32px; }
+  #themeBtn { display: none; }
   .metabar-tags { display: none; }
 }
 

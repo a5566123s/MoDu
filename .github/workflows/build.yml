@@ -1,0 +1,51 @@
+name: Build and Release
+
+on:
+  push:
+    branches: [main, master]
+    tags: ['v*']
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: windows-latest
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Check tag matches source version
+        if: startsWith(github.ref, 'refs/tags/v')
+        shell: pwsh
+        run: |
+          $tag = $env:GITHUB_REF_NAME.TrimStart('v')
+          $source = Get-Content -Raw -Encoding UTF8 src/MarkdownReader.cs
+          $match = [regex]::Match($source, 'AssemblyVersion\("([^"]+)"\)')
+          if (-not $match.Success) { throw 'AssemblyVersion not found' }
+          $version = $match.Groups[1].Value -replace '\.0$', ''
+          if ($tag -ne $version) {
+            throw "Tag v$tag does not match source version v$version. Update AssemblyVersion first."
+          }
+
+      - name: Build portable package
+        shell: pwsh
+        run: ./build.ps1
+
+      - name: Upload artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: MoDu-Windows-x64
+          path: dist/*.zip
+          if-no-files-found: error
+
+      - name: Create GitHub Release
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: dist/*.zip
+          generate_release_notes: true
+          fail_on_unmatched_files: true

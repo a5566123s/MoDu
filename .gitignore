@@ -1,0 +1,24 @@
+# 构建产物
+dist/
+.build-cache/
+*.zip
+
+# 运行/调试产物
+*.log
+app/.webview2/
+.webview2/
+
+# 编辑器与系统文件
+.vs/
+.vscode/
+.idea/
+*.user
+*.suo
+*.swp
+*~
+Thumbs.db
+Desktop.ini
+.DS_Store
+
+# 依赖目录（本项目没有 npm 依赖，防止误提交）
+node_modules/

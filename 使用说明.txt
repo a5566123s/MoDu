@@ -1,0 +1,42 @@
+墨读 · Markdown 阅读器
+======================
+
+【怎么打开】
+双击 墨读.exe 即可，不需要安装。
+
+【怎么读文档】
+- 点击右上角「打开文件」，选择 .md 文件；
+- 或者把 .md 文件直接拖进窗口；
+- 也可以用 Ctrl+O 打开。
+
+【常用快捷键】
+Ctrl+F   查找
+Ctrl+B   收起 / 展开左侧大纲
+Ctrl++   放大字号
+Ctrl+-   缩小字号
+Ctrl+P   打印 / 导出 PDF
+F11      全屏
+
+【双击 .md 没反应？】
+Windows 不会自动把新程序设为 .md 的默认打开方式。
+双击 Set-Default-App.bat，选择「墨读 Markdown 阅读器」，
+勾选「始终」，以后双击 .md 就会用墨读打开。
+如果列表里没有墨读，点「更多应用」→「在这台电脑上查找其他应用」，
+选择 墨读.exe。
+
+【加到右键菜单】
+双击 Add-RightClick-Menu.bat。
+之后右键点击 .md 文件，会出现「用墨读打开」。
+不需要时，双击 Remove-RightClick-Menu.bat 移除。
+
+【桌面版打不开时】
+双击 墨读-网页版.html，点「打开文件」。
+这是单文件版，不依赖 app 文件夹和 WebView2。
+
+【打不开怎么办】
+1. 确认 app 文件夹和 墨读.exe 在同一个目录；
+2. 如果提示缺少 WebView2 运行时，请安装：
+   https://developer.microsoft.com/microsoft-edge/webview2/
+3. 也可以双击 Open-In-Browser.bat，用浏览器打开。
+
+更详细的说明见 README.md。

@@ -1,0 +1,75 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 630" width="1200" height="630" role="img" aria-label="阅读插画">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#f7f1e5"/>
+      <stop offset="1" stop-color="#eadfcc"/>
+    </linearGradient>
+    <linearGradient id="sun" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#d98b5f"/>
+      <stop offset="1" stop-color="#b0512a"/>
+    </linearGradient>
+    <filter id="soft" x="-30%" y="-30%" width="160%" height="160%">
+      <feDropShadow dx="0" dy="18" stdDeviation="24" flood-color="#4a3220" flood-opacity="0.18"/>
+    </filter>
+    <clipPath id="cardClip">
+      <rect x="330" y="105" width="540" height="420" rx="14"/>
+    </clipPath>
+  </defs>
+
+  <rect width="1200" height="630" fill="url(#bg)"/>
+  <circle cx="985" cy="150" r="86" fill="url(#sun)" opacity="0.92"/>
+  <circle cx="985" cy="150" r="118" fill="none" stroke="#b0512a" stroke-opacity="0.16" stroke-width="2"/>
+
+  <path d="M0 512 C 210 462, 352 548, 560 516 S 955 448, 1200 502 V630 H0 Z" fill="#e2d3bc" opacity="0.55"/>
+  <path d="M0 566 C 260 520, 470 596, 720 560 S 1040 522, 1200 552 V630 H0 Z" fill="#d8c5a9" opacity="0.45"/>
+
+  <g opacity="0.5" stroke="#8a735a" stroke-width="1.4" fill="none">
+    <path d="M120 120 q 40 -34 80 0"/>
+    <path d="M165 120 q 30 -24 60 0"/>
+    <path d="M1090 330 q -36 -30 -72 0"/>
+    <path d="M1046 330 q -28 -22 -56 0"/>
+  </g>
+
+  <g filter="url(#soft)" transform="rotate(-4 600 315)">
+    <rect x="320" y="95" width="560" height="440" rx="16" fill="#fffdf8" opacity="0.55"/>
+  </g>
+  <g filter="url(#soft)" transform="rotate(2.4 600 315)">
+    <rect x="330" y="105" width="540" height="420" rx="14" fill="#fffdf8"/>
+  </g>
+
+  <g clip-path="url(#cardClip)">
+    <g transform="rotate(2.4 600 315)">
+      <rect x="330" y="105" width="540" height="420" fill="#fffdf8"/>
+      <rect x="330" y="105" width="10" height="420" fill="#b0512a"/>
+
+      <text x="392" y="185" font-family="Georgia, 'Songti SC', serif" font-size="23" fill="#b0512a" letter-spacing="4">M O D U</text>
+      <text x="392" y="250" font-family="'Songti SC', SimSun, Georgia, serif" font-size="44" fill="#27231d" letter-spacing="2">把日子读慢一点</text>
+
+      <rect x="392" y="286" width="396" height="7" rx="3.5" fill="#e0d7c6"/>
+      <rect x="392" y="307" width="360" height="7" rx="3.5" fill="#e0d7c6"/>
+      <rect x="392" y="328" width="405" height="7" rx="3.5" fill="#e0d7c6"/>
+
+      <rect x="392" y="365" width="4" height="58" rx="2" fill="#b0512a"/>
+      <rect x="412" y="372" width="330" height="7" rx="3.5" fill="#e6ddcc"/>
+      <rect x="412" y="393" width="288" height="7" rx="3.5" fill="#e6ddcc"/>
+      <rect x="412" y="414" width="310" height="7" rx="3.5" fill="#e6ddcc"/>
+
+      <rect x="392" y="452" width="150" height="34" rx="17" fill="#b0512a"/>
+      <text x="425" y="475" font-family="'Microsoft YaHei', sans-serif" font-size="14" fill="#fff7ed" letter-spacing="1">继续阅读</text>
+      <rect x="556" y="452" width="110" height="34" rx="17" fill="none" stroke="#d8cdb9"/>
+      <text x="585" y="475" font-family="'Microsoft YaHei', sans-serif" font-size="14" fill="#7c7160">目录</text>
+    </g>
+  </g>
+
+  <g transform="translate(802 452) rotate(12)">
+    <rect x="0" y="0" width="188" height="56" rx="8" fill="#27231d" opacity="0.9"/>
+    <text x="24" y="26" font-family="Consolas, monospace" font-size="13" fill="#e8dfd0">## 安静地读</text>
+    <text x="24" y="45" font-family="Consolas, monospace" font-size="13" fill="#b0512a">- 一份文档</text>
+  </g>
+
+  <g opacity="0.55" fill="#b0512a">
+    <circle cx="214" cy="436" r="3.5"/>
+    <circle cx="238" cy="462" r="2.5"/>
+    <circle cx="198" cy="480" r="2"/>
+  </g>
+</svg>

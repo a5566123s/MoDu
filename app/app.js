@@ -39,6 +39,11 @@
     saving: false,
     suppressUnloadPrompt: false,
     pendingSave: null,
+    pendingDraftRestore: null,
+    draftId: '',
+    formatWarningBypassed: false,
+    restoredDraft: false,
+    saveConflictReason: '',
     editorRange: null,
     find: { ranges: [], index: -1, query: '' }
   };
@@ -48,6 +53,7 @@
   var findTimer = null;
   var dragDepth = 0;
   var scrollTicking = false;
+  var draftTimer = null;
 
   document.addEventListener('DOMContentLoaded', init);
 
@@ -76,6 +82,7 @@
     window.setTimeout(function () {
       if (location.hash && state.hasDoc) scrollToHash(location.hash);
     }, 120);
+    window.setTimeout(showDraftPromptIfAny, 700);
   }
 
   function cacheEls() {
@@ -139,6 +146,20 @@
     els.lightbox = $('#lightbox');
     els.lightboxImg = $('#lightboxImg');
     els.lightboxClose = $('#lightboxClose');
+    els.saveConflictModal = $('#saveConflictModal');
+    els.saveConflictText = $('#saveConflictText');
+    els.conflictCancel = $('#conflictCancel');
+    els.conflictReload = $('#conflictReload');
+    els.conflictSaveAs = $('#conflictSaveAs');
+    els.conflictOverwrite = $('#conflictOverwrite');
+    els.formatWarningModal = $('#formatWarningModal');
+    els.formatCancel = $('#formatCancel');
+    els.formatSaveCopy = $('#formatSaveCopy');
+    els.formatContinue = $('#formatContinue');
+    els.draftModal = $('#draftModal');
+    els.draftList = $('#draftList');
+    els.draftDiscardAll = $('#draftDiscardAll');
+    els.draftLater = $('#draftLater');
     els.toast = $('#toast');
 
     var input = document.createElement('input');
@@ -344,10 +365,22 @@
     document.addEventListener('selectionchange', rememberEditorSelection);
     window.addEventListener('beforeunload', function (e) {
       if (state.editing && state.editDirty && !state.suppressUnloadPrompt) {
+        persistDraftNow();
         e.preventDefault();
         e.returnValue = '';
       }
     });
+
+    els.conflictCancel.addEventListener('click', cancelSaveConflict);
+    els.conflictReload.addEventListener('click', reloadAfterConflict);
+    els.conflictSaveAs.addEventListener('click', saveAsAfterConflict);
+    els.conflictOverwrite.addEventListener('click', overwriteAfterConflict);
+    els.formatCancel.addEventListener('click', cancelFormatWarning);
+    els.formatSaveCopy.addEventListener('click', saveFormatCopy);
+    els.formatContinue.addEventListener('click', continueFormatSave);
+    els.draftLater.addEventListener('click', function () { hideModal(els.draftModal); });
+    els.draftDiscardAll.addEventListener('click', discardAllDrafts);
+    els.draftList.addEventListener('click', onDraftListClick);
 
     document.addEventListener('click', function (e) {
       if (!els.settingsPanel.hidden && !els.settingsPanel.contains(e.target) && !els.settingsBtn.contains(e.target)) {
@@ -377,6 +410,13 @@
     var mod = e.ctrlKey || e.metaKey;
     var tag = (e.target && e.target.tagName || '').toLowerCase();
     var typing = tag === 'input' || tag === 'textarea' || (e.target && e.target.isContentEditable);
+
+    if (e.key === 'Escape') {
+      if (!els.saveConflictModal.hidden) { cancelSaveConflict(); return; }
+      if (!els.formatWarningModal.hidden) { cancelFormatWarning(); return; }
+      if (!els.draftModal.hidden) { hideModal(els.draftModal); return; }
+    }
+    if (!els.saveConflictModal.hidden || !els.formatWarningModal.hidden || !els.draftModal.hidden) return;
 
     if (mod && (e.key === 'o' || e.key === 'O')) {
       e.preventDefault();
@@ -490,7 +530,7 @@
     }
   }
 
-  function loadFromUrl(url, name, path) {
+  function loadFromUrl(url, name, path, onLoaded) {
     var finalUrl;
     try { finalUrl = new URL(url, window.location.href); }
     catch (e) { toast('文件地址无效', 'error'); return; }
@@ -503,6 +543,7 @@
       .then(function (buf) {
         var base = new URL('.', finalUrl.href).href;
         openText(decodeBuffer(buf), name || fileNameFromUrl(finalUrl), { baseUrl: base, path: path || '' });
+        if (typeof onLoaded === 'function') onLoaded();
       })
       .catch(function () {
         toast('无法打开这个文件，请拖入文件或重新选择', 'error');
@@ -533,6 +574,7 @@
     if (!canLeaveEditing()) return;
     openText('', '未命名.md', { baseUrl: '', path: '' });
     state.isNewDoc = true;
+    state.draftId = 'new:' + Date.now().toString(36) + ':' + Math.random().toString(36).slice(2, 8);
     enterEditMode();
     toast('已新建空白 Markdown，保存时选择位置');
   }
@@ -580,6 +622,11 @@
     state.baseUrl = opts.baseUrl || '';
     state.rawSource = text;
     state.isNewDoc = false;
+    state.draftId = opts.path
+      ? ('path:' + opts.path)
+      : ('local:' + Date.now().toString(36) + ':' + Math.random().toString(36).slice(2, 8));
+    state.formatWarningBypassed = false;
+    state.restoredDraft = false;
     state.meta = parsed.meta || {};
 
     var html = '';
@@ -1130,6 +1177,9 @@
     state.baseUrl = '';
     state.rawSource = '';
     state.isNewDoc = false;
+    state.draftId = '';
+    state.formatWarningBypassed = false;
+    state.restoredDraft = false;
     state.title = '';
     state.headings = [];
     state.activeId = '';
@@ -1196,11 +1246,16 @@
   function canLeaveEditing() {
     if (!state.editing) return true;
     if (state.editDirty && !window.confirm('当前文档有未保存的修改，确定放弃吗？')) return false;
+    clearCurrentDraft();
     exitEditModeUI();
     return true;
   }
 
   function exitEditModeUI() {
+    if (draftTimer) {
+      clearTimeout(draftTimer);
+      draftTimer = null;
+    }
     state.editing = false;
     state.editDirty = false;
     state.sourceMode = false;
@@ -1308,7 +1363,10 @@
   }
 
   function markEditingDirty() {
-    if (state.editing) state.editDirty = true;
+    if (state.editing) {
+      state.editDirty = true;
+      scheduleDraftSave();
+    }
   }
 
   function rememberEditorSelection() {
@@ -1392,7 +1450,10 @@
     }
     els.content.focus();
     syncEditorRange();
-    if (els.content.innerHTML !== before) state.editDirty = true;
+    if (els.content.innerHTML !== before) {
+      state.editDirty = true;
+      scheduleDraftSave();
+    }
   }
 
   function toggleEditing() {
@@ -1409,6 +1470,7 @@
     var name = state.fileName;
     var path = state.filePath;
     var base = state.baseUrl;
+    clearCurrentDraft();
     exitEditModeUI();
     if (isNew) {
       showEmpty();
@@ -1532,7 +1594,335 @@
     if (els.sourceToggle) els.sourceToggle.disabled = saving;
   }
 
-  function saveEditedDocument() {
+  function postNativeMessage(message) {
+    try {
+      window.chrome.webview.postMessage(message);
+      return true;
+    } catch (e) {
+      return false;
+    }
+  }
+
+  function showModal(el) {
+    if (!el) return;
+    el.hidden = false;
+    document.body.classList.add('modal-open');
+  }
+
+  function hideModal(el) {
+    if (!el) return;
+    el.hidden = true;
+    var anyOpen = $$('.modal').some(function (m) { return !m.hidden; });
+    if (!anyOpen) document.body.classList.remove('modal-open');
+  }
+
+  function isComplexMarkdown(source) {
+    var s = String(source || '');
+    if (/<\/?[a-z][a-z0-9-]*(\s[^>]*)?>/i.test(s)) return true;
+    if (/^\s*\|.+\|\s*$/m.test(s)) return true;
+    if (/^\s*[-*+]\s+\[[ xX]\]/m.test(s)) return true;
+    if (/^\s{2,}[-*+]\s+/m.test(s)) return true;
+    return false;
+  }
+
+  function showFormatWarning() {
+    showModal(els.formatWarningModal);
+    try { els.formatContinue.focus(); } catch (e) {}
+  }
+
+  function cancelFormatWarning() {
+    hideModal(els.formatWarningModal);
+  }
+
+  function continueFormatSave() {
+    hideModal(els.formatWarningModal);
+    state.formatWarningBypassed = true;
+    saveEditedDocument({ skipFormatWarning: true });
+  }
+
+  function saveFormatCopy() {
+    hideModal(els.formatWarningModal);
+    state.formatWarningBypassed = true;
+    saveEditedDocument({ skipFormatWarning: true, forceSaveAs: true });
+  }
+
+  function handleNativeSaveConflict(msg) {
+    state.saveConflictReason = msg.reason || 'modified';
+    els.saveConflictText.textContent = state.saveConflictReason === 'deleted'
+      ? '原文件已被移动或删除。直接保存会在原路径重新创建文件；也可以另存为副本，或取消后处理。'
+      : '这个文件在你打开之后被其他程序或同步盘修改过。直接保存会覆盖外部修改。';
+    showModal(els.saveConflictModal);
+    try { els.conflictOverwrite.focus(); } catch (e) {}
+  }
+
+  function cancelSaveConflict() {
+    hideModal(els.saveConflictModal);
+    state.pendingSave = null;
+    state.saving = false;
+    state.suppressUnloadPrompt = false;
+    setSavingUI(false);
+  }
+
+  function overwriteAfterConflict() {
+    var pending = state.pendingSave;
+    if (!pending) { cancelSaveConflict(); return; }
+    hideModal(els.saveConflictModal);
+    if (!postNativeMessage('save-force:' + base64Utf8(pending.text))) {
+      state.pendingSave = null;
+      state.saving = false;
+      setSavingUI(false);
+      toast('无法发送保存请求', 'error');
+    }
+  }
+
+  function saveAsAfterConflict() {
+    var pending = state.pendingSave;
+    if (!pending) { cancelSaveConflict(); return; }
+    hideModal(els.saveConflictModal);
+    state.suppressUnloadPrompt = true;
+    pending.clearedDraft = true;
+    clearCurrentDraft();
+    if (!postNativeMessage('save-as:' + base64Utf8(pending.name || '未命名.md') + ':' + base64Utf8(pending.text))) {
+      state.pendingSave = null;
+      state.saving = false;
+      state.suppressUnloadPrompt = false;
+      persistDraftNow();
+      setSavingUI(false);
+      toast('无法发送保存请求', 'error');
+    }
+  }
+
+  function reloadAfterConflict() {
+    var pending = state.pendingSave;
+    hideModal(els.saveConflictModal);
+    state.pendingSave = null;
+    state.saving = false;
+    state.suppressUnloadPrompt = false;
+    setSavingUI(false);
+    if (!pending) return;
+    var oldDraftId = state.draftId;
+    var base = state.baseUrl;
+    if (!base) {
+      toast('无法自动重新加载，请重新打开文件', 'error');
+      return;
+    }
+    var url;
+    try {
+      url = new URL(encodeURIComponent(state.fileName), base).href;
+    } catch (e) {
+      toast('无法自动重新加载，请重新打开文件', 'error');
+      return;
+    }
+    loadFromUrl(url, state.fileName, state.filePath, function () {
+      if (oldDraftId) clearDraftById(oldDraftId);
+      if (isNative) postNativeMessage('refresh-baseline');
+    });
+    toast('正在重新加载磁盘上的最新内容');
+  }
+
+  function currentEditText() {
+    if (state.sourceMode) return els.sourceEditor.value;
+    return state.editFrontMatterRaw + htmlToMarkdown();
+  }
+
+  function readDrafts() {
+    try {
+      var raw = localStorage.getItem('modu.drafts');
+      var obj = JSON.parse(raw || '{}');
+      return obj && typeof obj === 'object' ? obj : {};
+    } catch (e) {
+      return {};
+    }
+  }
+
+  function writeDrafts(drafts) {
+    try {
+      localStorage.setItem('modu.drafts', JSON.stringify(drafts));
+    } catch (e) {
+      toast('本地草稿空间不足，建议尽快保存', 'error');
+    }
+  }
+
+  function clearDraftById(id) {
+    if (!id) return;
+    var drafts = readDrafts();
+    if (drafts[id]) {
+      delete drafts[id];
+      writeDrafts(drafts);
+    }
+  }
+
+  function clearCurrentDraft() {
+    if (draftTimer) {
+      clearTimeout(draftTimer);
+      draftTimer = null;
+    }
+    if (state.draftId) clearDraftById(state.draftId);
+  }
+
+  function persistDraftNow() {
+    if (!state.editing || !state.draftId || !state.editDirty) return;
+    try {
+      var text = currentEditText();
+      var drafts = readDrafts();
+      drafts[state.draftId] = {
+        id: state.draftId,
+        fileName: state.fileName,
+        filePath: state.filePath,
+        baseUrl: state.baseUrl,
+        text: text,
+        updatedAt: Date.now(),
+        isNewDoc: !!state.isNewDoc
+      };
+      var keys = Object.keys(drafts);
+      if (keys.length > 12) {
+        keys.sort(function (a, b) { return (drafts[a].updatedAt || 0) - (drafts[b].updatedAt || 0); });
+        while (keys.length > 12) delete drafts[keys.shift()];
+      }
+      writeDrafts(drafts);
+    } catch (e) {}
+  }
+
+  function scheduleDraftSave() {
+    if (draftTimer) clearTimeout(draftTimer);
+    draftTimer = setTimeout(function () {
+      draftTimer = null;
+      persistDraftNow();
+    }, 800);
+  }
+
+  function formatDraftTime(timestamp) {
+    try {
+      return new Date(timestamp).toLocaleString('zh-CN', { hour12: false });
+    } catch (e) {
+      return '';
+    }
+  }
+
+  function getDraftList() {
+    var drafts = readDrafts();
+    return Object.keys(drafts).map(function (id) {
+      var d = drafts[id];
+      if (!d || typeof d.text !== 'string') return null;
+      d.id = id;
+      return d;
+    }).filter(Boolean).sort(function (a, b) {
+      return (b.updatedAt || 0) - (a.updatedAt || 0);
+    });
+  }
+
+  function renderDraftList(list) {
+    els.draftList.innerHTML = '';
+    list.forEach(function (draft) {
+      var item = document.createElement('div');
+      item.className = 'draft-item';
+
+      var info = document.createElement('div');
+      info.className = 'draft-info';
+      var name = document.createElement('div');
+      name.className = 'draft-name';
+      name.textContent = draft.fileName || '未命名.md';
+      var meta = document.createElement('div');
+      meta.className = 'draft-meta';
+      meta.textContent = formatDraftTime(draft.updatedAt)
+        + ' · ' + (draft.filePath ? draft.filePath : '未保存的新文档');
+      info.appendChild(name);
+      info.appendChild(meta);
+
+      var restore = document.createElement('button');
+      restore.type = 'button';
+      restore.className = 'btn btn-primary btn-sm';
+      restore.setAttribute('data-restore', draft.id);
+      restore.textContent = '恢复';
+
+      var discard = document.createElement('button');
+      discard.type = 'button';
+      discard.className = 'btn btn-ghost btn-sm';
+      discard.setAttribute('data-discard', draft.id);
+      discard.textContent = '丢弃';
+
+      item.appendChild(info);
+      item.appendChild(restore);
+      item.appendChild(discard);
+      els.draftList.appendChild(item);
+    });
+  }
+
+  function showDraftPromptIfAny() {
+    var list = getDraftList();
+    if (!list.length) return;
+    renderDraftList(list);
+    showModal(els.draftModal);
+    try { els.draftList.querySelector('button[data-restore]').focus(); } catch (e) {}
+  }
+
+  function onDraftListClick(e) {
+    var restore = e.target.closest('button[data-restore]');
+    if (restore) { restoreDraft(restore.getAttribute('data-restore')); return; }
+    var discard = e.target.closest('button[data-discard]');
+    if (discard) discardDraft(discard.getAttribute('data-discard'));
+  }
+
+  function discardDraft(id) {
+    clearDraftById(id);
+    var list = getDraftList();
+    if (!list.length) {
+      hideModal(els.draftModal);
+      return;
+    }
+    renderDraftList(list);
+  }
+
+  function discardAllDrafts() {
+    if (!window.confirm('确定丢弃全部未保存的草稿吗？')) return;
+    try { localStorage.removeItem('modu.drafts'); } catch (e) {}
+    hideModal(els.draftModal);
+  }
+
+  function restoreDraft(id) {
+    var drafts = readDrafts();
+    var draft = drafts[id];
+    if (!draft) return;
+    if (!canLeaveEditing()) return;
+    if (isNative && draft.filePath) {
+      hideModal(els.draftModal);
+      state.pendingDraftRestore = draft;
+      if (!postNativeMessage('prepare-draft:' + base64Utf8(draft.filePath))) {
+        state.pendingDraftRestore = null;
+        showDraftPromptIfAny();
+        toast('无法恢复草稿', 'error');
+      }
+      return;
+    }
+    finishRestoreDraft(draft, { baseUrl: draft.baseUrl || '', path: draft.filePath || '', name: draft.fileName });
+  }
+
+  function handleDraftReady(msg) {
+    var draft = state.pendingDraftRestore;
+    state.pendingDraftRestore = null;
+    if (!draft) return;
+    hideModal(els.draftModal);
+    finishRestoreDraft(draft, { baseUrl: msg.baseUrl || '', path: msg.path || '', name: msg.name || draft.fileName });
+  }
+
+  function finishRestoreDraft(draft, target) {
+    hideModal(els.draftModal);
+    openText(draft.text || '', draft.fileName || target.name || '未命名.md', {
+      baseUrl: target.baseUrl || '',
+      path: target.path || ''
+    });
+    state.draftId = draft.id;
+    state.isNewDoc = !!draft.isNewDoc;
+    state.restoredDraft = true;
+    enterEditMode();
+    state.editDirty = true;
+    state.editInitialHtml = '';
+    persistDraftNow();
+    toast('已恢复草稿，尚未写入原文件');
+  }
+
+  function saveEditedDocument(options) {
+    options = options || {};
     if (!state.editing || state.saving) return;
     if (!state.editDirty) {
       exitEditingWithoutChanges();
@@ -1541,7 +1931,7 @@
     var fullText;
     if (state.sourceMode) {
       fullText = els.sourceEditor.value;
-      if (fullText === state.rawSource) {
+      if (!state.restoredDraft && fullText === state.rawSource) {
         exitEditingWithoutChanges();
         return;
       }
@@ -1550,9 +1940,13 @@
         exitEditingWithoutChanges();
         return;
       }
+      if (!options.skipFormatWarning && !state.formatWarningBypassed && isComplexMarkdown(state.rawSource)) {
+        showFormatWarning();
+        return;
+      }
       state.editBodyMarkdown = htmlToMarkdown();
       fullText = state.editFrontMatterRaw + state.editBodyMarkdown;
-      if (fullText === state.rawSource) {
+      if (!state.restoredDraft && fullText === state.rawSource) {
         exitEditingWithoutChanges();
         return;
       }
@@ -1562,25 +1956,29 @@
     setSavingUI(true);
 
     if (isNative) {
+      var wantSaveAs = !!options.forceSaveAs || !state.filePath;
       // 另存为成功时原生外壳会重新加载页面；此时文件已经写入，
       // 不能再让 beforeunload 弹出“是否离开网站”的未保存提示。
-      state.suppressUnloadPrompt = !state.filePath;
+      state.suppressUnloadPrompt = wantSaveAs;
       state.pendingSave = {
         text: fullText,
         name: state.fileName,
         path: state.filePath,
-        baseUrl: state.baseUrl
+        baseUrl: state.baseUrl,
+        clearedDraft: wantSaveAs
       };
-      try {
-        if (state.filePath) {
-          window.chrome.webview.postMessage('save:' + base64Utf8(fullText));
-        } else {
-          window.chrome.webview.postMessage('save-as:' + base64Utf8(state.fileName || '未命名.md') + ':' + base64Utf8(fullText));
-        }
-      } catch (e) {
+      if (wantSaveAs) clearCurrentDraft();
+      var posted;
+      if (wantSaveAs) {
+        posted = postNativeMessage('save-as:' + base64Utf8(state.fileName || '未命名.md') + ':' + base64Utf8(fullText));
+      } else {
+        posted = postNativeMessage('save:' + base64Utf8(fullText));
+      }
+      if (!posted) {
         state.pendingSave = null;
         state.saving = false;
         state.suppressUnloadPrompt = false;
+        if (wantSaveAs) persistDraftNow();
         setSavingUI(false);
         toast('无法发送保存请求', 'error');
       }
@@ -1590,7 +1988,7 @@
     downloadMarkdown(state.fileName || '未命名.md', fullText);
     state.saving = false;
     setSavingUI(false);
-    finishSavedDocument(fullText, state.fileName, state.filePath, state.baseUrl, true);
+    finishSavedDocument(fullText, state.fileName, state.filePath, state.baseUrl, true, null);
   }
 
   function handleNativeSaveResult(msg) {
@@ -1601,18 +1999,21 @@
     setSavingUI(false);
     if (!pending) return;
     if (msg.ok) {
-      finishSavedDocument(pending.text, msg.name || pending.name, msg.path || pending.path, pending.baseUrl, false);
-    } else if (msg.canceled) {
-      toast('已取消保存');
+      finishSavedDocument(pending.text, msg.name || pending.name, msg.path || pending.path, pending.baseUrl, false, msg.backup || null);
     } else {
-      toast(msg.message || '保存失败', 'error');
+      if (pending.clearedDraft) persistDraftNow();
+      if (msg.canceled) toast('已取消保存');
+      else toast(msg.message || '保存失败', 'error');
     }
   }
 
-  function finishSavedDocument(text, name, path, baseUrl, downloaded) {
+  function finishSavedDocument(text, name, path, baseUrl, downloaded, backupPath) {
+    clearCurrentDraft();
     exitEditModeUI();
     openText(text, name || '未命名.md', { baseUrl: baseUrl || '', path: path || '' });
-    toast(downloaded ? '已下载编辑后的 Markdown 副本' : '已保存');
+    if (downloaded) toast('已下载编辑后的 Markdown 副本');
+    else if (backupPath) toast('已保存，旧版本已备份为 ' + backupPath.split(/[\\/]/).pop());
+    else toast('已保存');
   }
 
   function exitEditingWithoutChanges() {
@@ -1621,6 +2022,7 @@
     var name = state.fileName;
     var path = state.filePath;
     var base = state.baseUrl;
+    clearCurrentDraft();
     exitEditModeUI();
     if (isNew && !text.trim()) {
       showEmpty();
@@ -1734,9 +2136,17 @@
         if (msg.type === 'file' && msg.url) {
           loadFromUrl(msg.url, msg.name || '文档.md', msg.path || '');
         } else if (msg.type === 'error') {
+          if (state.pendingDraftRestore) {
+            state.pendingDraftRestore = null;
+            showDraftPromptIfAny();
+          }
           toast(msg.message || '打开文件失败', 'error');
         } else if (msg.type === 'save-result') {
           handleNativeSaveResult(msg);
+        } else if (msg.type === 'save-conflict') {
+          handleNativeSaveConflict(msg);
+        } else if (msg.type === 'draft-ready') {
+          handleDraftReady(msg);
         }
       });
     } catch (e) {}

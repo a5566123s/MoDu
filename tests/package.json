@@ -1,0 +1,12 @@
+{
+  "name": "modu-browser-tests",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Browser regression tests for MoDu Markdown reader",
+  "scripts": {
+    "test": "node browser.test.js"
+  },
+  "devDependencies": {
+    "puppeteer-core": "23.11.1"
+  }
+}

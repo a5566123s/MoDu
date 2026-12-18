@@ -19,6 +19,14 @@
    powershell -ExecutionPolicy Bypass -File .\build.ps1
    ```
 
+   浏览器回归测试：
+
+   ```powershell
+   cd tests
+   npm ci
+   npm test
+   ```
+
 4. 至少手动验证以下流程：
    - 双击 `dist\墨读\墨读.exe`，打开、拖入 Markdown。
    - 通过「打开文件」选择 Markdown。

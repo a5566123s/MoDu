@@ -1040,6 +1040,44 @@ body.dragging::after {
 .drop-title { font-family: var(--serif); font-size: 22px; font-weight: 600; }
 .drop-sub { margin-top: 6px; color: var(--muted); font-size: 12px; }
 
+.modal {
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 24px;
+  background: rgba(20, 16, 12, .45);
+  backdrop-filter: blur(4px);
+  -webkit-backdrop-filter: blur(4px);
+  animation: fade-in .15s var(--ease);
+}
+.modal-card {
+  width: min(520px, 100%);
+  max-height: calc(100vh - 48px);
+  overflow: auto;
+  padding: 24px 24px 20px;
+  border: 1px solid var(--line-strong);
+  border-radius: 16px;
+  background: var(--surface);
+  box-shadow: var(--shadow-lg);
+}
+.modal-card.modal-wide { width: min(620px, 100%); }
+.modal-kicker { margin-bottom: 8px; color: var(--muted); font-size: 10.5px; font-weight: 600; letter-spacing: .14em; text-transform: uppercase; }
+.modal-card h3 { margin: 0 0 10px; font-family: var(--serif); font-size: 20px; font-weight: 600; line-height: 1.4; }
+.modal-card p { margin: 0 0 10px; color: var(--text-soft); font-size: 13px; line-height: 1.75; }
+.modal-card code { font-family: var(--mono); font-size: .86em; padding: .1em .35em; border-radius: 4px; background: var(--code-inline); }
+.modal-note { color: var(--muted) !important; font-size: 12px !important; }
+.modal-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; margin-top: 18px; }
+.draft-list { display: flex; flex-direction: column; gap: 8px; margin: 14px 0 4px; }
+.draft-item { display: flex; align-items: center; gap: 10px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 10px; background: var(--bg-elev); }
+.draft-info { flex: 1; min-width: 0; }
+.draft-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 13px; font-weight: 600; }
+.draft-meta { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; margin-top: 2px; color: var(--muted); font-size: 11px; }
+.draft-item .btn { flex: none; }
+body.modal-open { overflow: hidden; }
+
 .lightbox {
   position: fixed;
   inset: 0;
@@ -1157,6 +1195,9 @@ body.dragging::after {
   .source-editor { padding: 16px; font-size: 12.5px; }
   .edit-fmt, .edit-select { height: 32px; }
   #themeBtn { display: none; }
+  .modal { padding: 14px; }
+  .modal-card { padding: 20px 18px 16px; }
+  .modal-actions .btn { flex: 1 1 auto; }
   .metabar-tags { display: none; }
 }
 

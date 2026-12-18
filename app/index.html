@@ -248,6 +248,48 @@
   <img id="lightboxImg" alt="">
 </div>
 
+<div class="modal" id="saveConflictModal" hidden>
+  <div class="modal-card">
+    <div class="modal-kicker">保存冲突</div>
+    <h3>文件已在外部被修改</h3>
+    <p id="saveConflictText">这个文件在你打开之后被其他程序或同步盘修改过。直接保存会覆盖外部修改。</p>
+    <p class="modal-note">可以另存为副本，或重新加载磁盘上的最新内容（会丢弃当前未保存的编辑）。</p>
+    <div class="modal-actions">
+      <button type="button" class="btn btn-ghost" id="conflictCancel">取消</button>
+      <button type="button" class="btn btn-ghost" id="conflictReload">重新加载</button>
+      <button type="button" class="btn btn-ghost" id="conflictSaveAs">另存为…</button>
+      <button type="button" class="btn btn-primary" id="conflictOverwrite">仍然覆盖</button>
+    </div>
+  </div>
+</div>
+
+<div class="modal" id="formatWarningModal" hidden>
+  <div class="modal-card">
+    <div class="modal-kicker">所见即所得保存</div>
+    <h3>保存可能重新整理 Markdown 格式</h3>
+    <p>复杂表格、原始 HTML、<code>&lt;details&gt;</code> 内文、列表和分隔符间距可能会被归一化。原文件在覆盖前会自动备份为同名 <code>.bak</code>。</p>
+    <p class="modal-note">如果这份文档格式很重要，建议另存为副本继续编辑，或取消后改用「源码」模式。</p>
+    <div class="modal-actions">
+      <button type="button" class="btn btn-ghost" id="formatCancel">取消</button>
+      <button type="button" class="btn btn-ghost" id="formatSaveCopy">另存为副本…</button>
+      <button type="button" class="btn btn-primary" id="formatContinue">继续保存</button>
+    </div>
+  </div>
+</div>
+
+<div class="modal" id="draftModal" hidden>
+  <div class="modal-card modal-wide">
+    <div class="modal-kicker">草稿恢复</div>
+    <h3>发现未保存的编辑草稿</h3>
+    <p>上次退出时还有尚未保存到文件的内容。草稿只保存在本机，不会自动覆盖原文件。</p>
+    <div class="draft-list" id="draftList"></div>
+    <div class="modal-actions">
+      <button type="button" class="btn btn-ghost" id="draftDiscardAll">全部丢弃</button>
+      <button type="button" class="btn btn-primary" id="draftLater">稍后处理</button>
+    </div>
+  </div>
+</div>
+
 <div class="toast" id="toast" role="status"></div>
 
 <script src="vendor/marked.min.js"></script>

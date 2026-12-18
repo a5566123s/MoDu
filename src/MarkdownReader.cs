@@ -12,8 +12,8 @@ using Microsoft.Web.WebView2.WinForms;
 [assembly: AssemblyProduct("墨读")]
 [assembly: AssemblyDescription("简洁、纯本地的 Windows Markdown 阅读器")]
 [assembly: AssemblyCompany("")]
-[assembly: AssemblyVersion("1.2.1.0")]
-[assembly: AssemblyFileVersion("1.2.1.0")]
+[assembly: AssemblyVersion("1.3.0.0")]
+[assembly: AssemblyFileVersion("1.3.0.0")]
 
 namespace MoDu
 {
@@ -49,6 +49,9 @@ namespace MoDu
         private WebView2 _webView;
         private int _docHostCounter;
         private string _currentFilePath;
+        private bool _hasFileBaseline;
+        private long _baselineLength;
+        private long _baselineWriteTicks;
         private bool _fullScreen;
         private FormBorderStyle _oldBorder;
         private FormWindowState _oldState;
@@ -197,7 +200,7 @@ namespace MoDu
                     {
                         string dir = Path.GetDirectoryName(fullPath);
                         name = Path.GetFileName(fullPath);
-                        _currentFilePath = fullPath;
+                        SetCurrentFile(fullPath);
                         string host = "doc" + (++_docHostCounter) + ".local";
                         core.SetVirtualHostNameToFolderMapping(
                             host, dir, CoreWebView2HostResourceAccessKind.Allow);
@@ -237,13 +240,29 @@ namespace MoDu
 
             if (message.StartsWith("save:", StringComparison.Ordinal))
             {
-                SaveDocument(message.Substring("save:".Length), false);
+                SaveDocument(message.Substring("save:".Length), false, false);
+                return;
+            }
+            if (message.StartsWith("save-force:", StringComparison.Ordinal))
+            {
+                SaveDocument(message.Substring("save-force:".Length), false, true);
                 return;
             }
             if (message.StartsWith("save-as:", StringComparison.Ordinal))
             {
                 string payload = message.Substring("save-as:".Length);
-                BeginInvoke(new Action(delegate { SaveDocument(payload, true); }));
+                BeginInvoke(new Action(delegate { SaveDocument(payload, true, false); }));
+                return;
+            }
+            if (message.StartsWith("prepare-draft:", StringComparison.Ordinal))
+            {
+                string payload = message.Substring("prepare-draft:".Length);
+                BeginInvoke(new Action(delegate { PrepareDraft(payload); }));
+                return;
+            }
+            if (message == "refresh-baseline")
+            {
+                RefreshFileBaseline();
                 return;
             }
 
@@ -288,7 +307,7 @@ namespace MoDu
                 string fullPath = Path.GetFullPath(filePath);
                 string dir = Path.GetDirectoryName(fullPath);
                 string name = Path.GetFileName(fullPath);
-                _currentFilePath = fullPath;
+                SetCurrentFile(fullPath);
                 string host = "doc" + (++_docHostCounter) + ".local";
 
                 _webView.CoreWebView2.SetVirtualHostNameToFolderMapping(
@@ -309,7 +328,7 @@ namespace MoDu
             }
         }
 
-        private void SaveDocument(string payload, bool saveAs)
+        private void SaveDocument(string payload, bool saveAs, bool force)
         {
             try
             {
@@ -329,7 +348,8 @@ namespace MoDu
                 }
 
                 string targetPath = _currentFilePath;
-                if (saveAs || string.IsNullOrEmpty(targetPath))
+                bool reloadAfterSave = saveAs || string.IsNullOrEmpty(targetPath);
+                if (reloadAfterSave)
                 {
                     using (SaveFileDialog dialog = new SaveFileDialog())
                     {
@@ -352,6 +372,12 @@ namespace MoDu
                 targetPath = Path.GetFullPath(targetPath);
                 if (Directory.Exists(targetPath)) throw new IOException("目标路径是一个文件夹");
 
+                if (!reloadAfterSave && !force && HasExternalChange(targetPath))
+                {
+                    PostSaveConflict(File.Exists(targetPath) ? "modified" : "deleted");
+                    return;
+                }
+
                 bool hasBom = false;
                 bool useCrlf = false;
                 if (File.Exists(targetPath))
@@ -371,13 +397,43 @@ namespace MoDu
 
                 if (useCrlf) text = text.Replace("\r\n", "\n").Replace("\n", "\r\n");
                 byte[] data = new UTF8Encoding(hasBom).GetBytes(text);
-                string tempPath = targetPath + ".tmp";
-                File.WriteAllBytes(tempPath, data);
-                File.Copy(tempPath, targetPath, true);
-                File.Delete(tempPath);
 
-                _currentFilePath = targetPath;
-                if (saveAs)
+                string directory = Path.GetDirectoryName(targetPath);
+                string tempPath = Path.Combine(
+                    directory,
+                    "." + Path.GetFileName(targetPath) + "." + Guid.NewGuid().ToString("N") + ".tmp");
+                string backupPath = null;
+
+                try
+                {
+                    using (FileStream stream = new FileStream(
+                        tempPath, FileMode.CreateNew, FileAccess.Write, FileShare.None, 4096, FileOptions.WriteThrough))
+                    {
+                        stream.Write(data, 0, data.Length);
+                        stream.Flush(true);
+                    }
+
+                    if (File.Exists(targetPath))
+                    {
+                        // 同目录原子替换；旧版本由 File.Replace 放进 .bak。
+                        backupPath = targetPath + ".bak";
+                        File.Replace(tempPath, targetPath, backupPath, true);
+                    }
+                    else
+                    {
+                        File.Move(tempPath, targetPath);
+                    }
+                }
+                finally
+                {
+                    if (File.Exists(tempPath))
+                    {
+                        try { File.Delete(tempPath); } catch { }
+                    }
+                }
+
+                SetCurrentFile(targetPath);
+                if (reloadAfterSave)
                 {
                     // 另存为可能换了目录，重新建立映射并加载，
                     // 这样新位置的相对图片和后续保存都指向正确文件。
@@ -385,7 +441,7 @@ namespace MoDu
                 }
                 else
                 {
-                    PostSaveResult(true, false, targetPath, null);
+                    PostSaveResult(true, false, targetPath, null, backupPath);
                 }
             }
             catch (Exception ex)
@@ -394,7 +450,91 @@ namespace MoDu
             }
         }
 
-        private void PostSaveResult(bool ok, bool canceled, string path, string message)
+        private void PrepareDraft(string payload)
+        {
+            try
+            {
+                string path = Encoding.UTF8.GetString(Convert.FromBase64String(payload));
+                string fullPath = Path.GetFullPath(path);
+                string dir = Path.GetDirectoryName(fullPath);
+                if (string.IsNullOrEmpty(dir) || !Directory.Exists(dir))
+                {
+                    throw new DirectoryNotFoundException("原文件所在目录不存在");
+                }
+
+                string name = Path.GetFileName(fullPath);
+                string host = "doc" + (++_docHostCounter) + ".local";
+                _webView.CoreWebView2.SetVirtualHostNameToFolderMapping(
+                    host, dir, CoreWebView2HostResourceAccessKind.Allow);
+                SetCurrentFile(fullPath);
+
+                string baseUrl = "https://" + host + "/";
+                string url = baseUrl + Uri.EscapeDataString(name);
+                string json = "{\"type\":\"draft-ready\",\"url\":" + JsonString(url)
+                            + ",\"baseUrl\":" + JsonString(baseUrl)
+                            + ",\"name\":" + JsonString(name)
+                            + ",\"path\":" + JsonString(fullPath) + "}";
+                _webView.CoreWebView2.PostWebMessageAsJson(json);
+            }
+            catch (Exception ex)
+            {
+                PostError("无法恢复草稿：" + ex.Message);
+            }
+        }
+
+        private void SetCurrentFile(string path)
+        {
+            _currentFilePath = path;
+            _hasFileBaseline = false;
+            _baselineLength = 0;
+            _baselineWriteTicks = 0;
+
+            if (string.IsNullOrEmpty(path)) return;
+            try
+            {
+                FileInfo info = new FileInfo(path);
+                if (info.Exists)
+                {
+                    _hasFileBaseline = true;
+                    _baselineLength = info.Length;
+                    _baselineWriteTicks = info.LastWriteTimeUtc.Ticks;
+                }
+            }
+            catch { }
+        }
+
+        private void RefreshFileBaseline()
+        {
+            SetCurrentFile(_currentFilePath);
+        }
+
+        private bool HasExternalChange(string path)
+        {
+            if (!_hasFileBaseline) return false;
+            try
+            {
+                FileInfo info = new FileInfo(path);
+                if (!info.Exists) return true;
+                return info.Length != _baselineLength
+                    || info.LastWriteTimeUtc.Ticks != _baselineWriteTicks;
+            }
+            catch
+            {
+                return true;
+            }
+        }
+
+        private void PostSaveConflict(string reason)
+        {
+            try
+            {
+                string json = "{\"type\":\"save-conflict\",\"reason\":" + JsonString(reason) + "}";
+                _webView.CoreWebView2.PostWebMessageAsJson(json);
+            }
+            catch { }
+        }
+
+        private void PostSaveResult(bool ok, bool canceled, string path, string message, string backupPath = null)
         {
             try
             {
@@ -403,7 +543,8 @@ namespace MoDu
                             + ",\"canceled\":" + (canceled ? "true" : "false")
                             + ",\"path\":" + JsonString(path)
                             + ",\"name\":" + JsonString(name)
-                            + ",\"message\":" + JsonString(message) + "}";
+                            + ",\"message\":" + JsonString(message)
+                            + ",\"backup\":" + JsonString(backupPath) + "}";
                 _webView.CoreWebView2.PostWebMessageAsJson(json);
             }
             catch { }

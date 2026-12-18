@@ -37,6 +37,7 @@
     editBodyMarkdown: '',
     editInitialHtml: '',
     saving: false,
+    suppressUnloadPrompt: false,
     pendingSave: null,
     editorRange: null,
     find: { ranges: [], index: -1, query: '' }
@@ -342,7 +343,7 @@
     els.sourceEditor.addEventListener('input', markEditingDirty);
     document.addEventListener('selectionchange', rememberEditorSelection);
     window.addEventListener('beforeunload', function (e) {
-      if (state.editing && state.editDirty) {
+      if (state.editing && state.editDirty && !state.suppressUnloadPrompt) {
         e.preventDefault();
         e.returnValue = '';
       }
@@ -1207,6 +1208,7 @@
     state.editBodyMarkdown = '';
     state.editInitialHtml = '';
     state.saving = false;
+    state.suppressUnloadPrompt = false;
     state.pendingSave = null;
     state.editorRange = null;
     if (!els.content) return;
@@ -1560,6 +1562,9 @@
     setSavingUI(true);
 
     if (isNative) {
+      // 另存为成功时原生外壳会重新加载页面；此时文件已经写入，
+      // 不能再让 beforeunload 弹出“是否离开网站”的未保存提示。
+      state.suppressUnloadPrompt = !state.filePath;
       state.pendingSave = {
         text: fullText,
         name: state.fileName,
@@ -1575,6 +1580,7 @@
       } catch (e) {
         state.pendingSave = null;
         state.saving = false;
+        state.suppressUnloadPrompt = false;
         setSavingUI(false);
         toast('无法发送保存请求', 'error');
       }
@@ -1591,6 +1597,7 @@
     var pending = state.pendingSave;
     state.pendingSave = null;
     state.saving = false;
+    state.suppressUnloadPrompt = false;
     setSavingUI(false);
     if (!pending) return;
     if (msg.ok) {

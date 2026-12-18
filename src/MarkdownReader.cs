@@ -12,8 +12,8 @@ using Microsoft.Web.WebView2.WinForms;
 [assembly: AssemblyProduct("墨读")]
 [assembly: AssemblyDescription("简洁、纯本地的 Windows Markdown 阅读器")]
 [assembly: AssemblyCompany("")]
-[assembly: AssemblyVersion("1.2.0.0")]
-[assembly: AssemblyFileVersion("1.2.0.0")]
+[assembly: AssemblyVersion("1.2.1.0")]
+[assembly: AssemblyFileVersion("1.2.1.0")]
 
 namespace MoDu
 {

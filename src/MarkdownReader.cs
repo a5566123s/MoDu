@@ -12,8 +12,8 @@ using Microsoft.Web.WebView2.WinForms;
 [assembly: AssemblyProduct("墨读")]
 [assembly: AssemblyDescription("简洁、纯本地的 Windows Markdown 阅读器")]
 [assembly: AssemblyCompany("")]
-[assembly: AssemblyVersion("1.0.1.0")]
-[assembly: AssemblyFileVersion("1.0.1.0")]
+[assembly: AssemblyVersion("1.1.0.0")]
+[assembly: AssemblyFileVersion("1.1.0.0")]
 
 namespace MoDu
 {
@@ -48,6 +48,7 @@ namespace MoDu
         private readonly string _initialFile;
         private WebView2 _webView;
         private int _docHostCounter;
+        private string _currentFilePath;
         private bool _fullScreen;
         private FormBorderStyle _oldBorder;
         private FormWindowState _oldState;
@@ -196,6 +197,7 @@ namespace MoDu
                     {
                         string dir = Path.GetDirectoryName(fullPath);
                         name = Path.GetFileName(fullPath);
+                        _currentFilePath = fullPath;
                         string host = "doc" + (++_docHostCounter) + ".local";
                         core.SetVirtualHostNameToFolderMapping(
                             host, dir, CoreWebView2HostResourceAccessKind.Allow);
@@ -232,6 +234,18 @@ namespace MoDu
             try { message = e.TryGetWebMessageAsString(); }
             catch (ArgumentException) { return; }
             if (message == null) return;
+
+            if (message.StartsWith("save:", StringComparison.Ordinal))
+            {
+                SaveDocument(message.Substring("save:".Length), false);
+                return;
+            }
+            if (message.StartsWith("save-as:", StringComparison.Ordinal))
+            {
+                string payload = message.Substring("save-as:".Length);
+                BeginInvoke(new Action(delegate { SaveDocument(payload, true); }));
+                return;
+            }
 
             if (message == "pick")
             {
@@ -274,6 +288,7 @@ namespace MoDu
                 string fullPath = Path.GetFullPath(filePath);
                 string dir = Path.GetDirectoryName(fullPath);
                 string name = Path.GetFileName(fullPath);
+                _currentFilePath = fullPath;
                 string host = "doc" + (++_docHostCounter) + ".local";
 
                 _webView.CoreWebView2.SetVirtualHostNameToFolderMapping(
@@ -292,6 +307,106 @@ namespace MoDu
             {
                 PostError("无法打开这个文件：" + ex.Message);
             }
+        }
+
+        private void SaveDocument(string payload, bool saveAs)
+        {
+            try
+            {
+                string fileName = null;
+                string text;
+
+                if (saveAs)
+                {
+                    int separator = payload.IndexOf(':');
+                    if (separator <= 0) throw new FormatException("保存数据格式不正确");
+                    fileName = Encoding.UTF8.GetString(Convert.FromBase64String(payload.Substring(0, separator)));
+                    text = Encoding.UTF8.GetString(Convert.FromBase64String(payload.Substring(separator + 1)));
+                }
+                else
+                {
+                    text = Encoding.UTF8.GetString(Convert.FromBase64String(payload));
+                }
+
+                string targetPath = _currentFilePath;
+                if (saveAs || string.IsNullOrEmpty(targetPath))
+                {
+                    using (SaveFileDialog dialog = new SaveFileDialog())
+                    {
+                        dialog.Title = "保存 Markdown 文件";
+                        dialog.Filter = "Markdown 文件|*.md;*.markdown;*.mdown;*.mkd;*.txt|所有文件|*.*";
+                        dialog.FileName = string.IsNullOrEmpty(fileName) ? "未命名.md" : fileName;
+                        dialog.DefaultExt = "md";
+                        dialog.AddExtension = true;
+                        dialog.OverwritePrompt = true;
+
+                        if (dialog.ShowDialog(this) != DialogResult.OK)
+                        {
+                            PostSaveResult(false, true, null, null);
+                            return;
+                        }
+                        targetPath = dialog.FileName;
+                    }
+                }
+
+                targetPath = Path.GetFullPath(targetPath);
+                if (Directory.Exists(targetPath)) throw new IOException("目标路径是一个文件夹");
+
+                bool hasBom = false;
+                bool useCrlf = false;
+                if (File.Exists(targetPath))
+                {
+                    byte[] oldBytes = File.ReadAllBytes(targetPath);
+                    hasBom = oldBytes.Length >= 3
+                          && oldBytes[0] == 0xEF && oldBytes[1] == 0xBB && oldBytes[2] == 0xBF;
+                    for (int i = 0; i + 1 < oldBytes.Length; i++)
+                    {
+                        if (oldBytes[i] == 0x0D && oldBytes[i + 1] == 0x0A)
+                        {
+                            useCrlf = true;
+                            break;
+                        }
+                    }
+                }
+
+                if (useCrlf) text = text.Replace("\r\n", "\n").Replace("\n", "\r\n");
+                byte[] data = new UTF8Encoding(hasBom).GetBytes(text);
+                string tempPath = targetPath + ".tmp";
+                File.WriteAllBytes(tempPath, data);
+                File.Copy(tempPath, targetPath, true);
+                File.Delete(tempPath);
+
+                _currentFilePath = targetPath;
+                if (saveAs)
+                {
+                    // 另存为可能换了目录，重新建立映射并加载，
+                    // 这样新位置的相对图片和后续保存都指向正确文件。
+                    OpenDocument(targetPath);
+                }
+                else
+                {
+                    PostSaveResult(true, false, targetPath, null);
+                }
+            }
+            catch (Exception ex)
+            {
+                PostSaveResult(false, false, null, "保存失败：" + ex.Message);
+            }
+        }
+
+        private void PostSaveResult(bool ok, bool canceled, string path, string message)
+        {
+            try
+            {
+                string name = string.IsNullOrEmpty(path) ? null : Path.GetFileName(path);
+                string json = "{\"type\":\"save-result\",\"ok\":" + (ok ? "true" : "false")
+                            + ",\"canceled\":" + (canceled ? "true" : "false")
+                            + ",\"path\":" + JsonString(path)
+                            + ",\"name\":" + JsonString(name)
+                            + ",\"message\":" + JsonString(message) + "}";
+                _webView.CoreWebView2.PostWebMessageAsJson(json);
+            }
+            catch { }
         }
 
         private void OnNewWindowRequested(object sender, CoreWebView2NewWindowRequestedEventArgs e)

@@ -764,6 +764,131 @@ body.width-wide { --content-width: 940px; }
 [data-theme="dark"] .hljs-attr, [data-theme="dark"] .hljs-selector-id, [data-theme="dark"] .hljs-selector-class, [data-theme="dark"] .hljs-selector-attr, [data-theme="dark"] .hljs-selector-pseudo { color: #7fb7d4; }
 [data-theme="dark"] .hljs-function, [data-theme="dark"] .hljs-class .hljs-title { color: #7fb7d4; }
 
+/* ---------------- 编辑模式 ---------------- */
+
+.edit-toggle { height: 36px; padding: 0 12px; }
+.edit-toggle svg { width: 15px; height: 15px; }
+.edit-toggle.active { background: var(--accent-soft); border-color: var(--accent); color: var(--accent); }
+
+.edit-bar {
+  position: sticky;
+  top: var(--topbar-h);
+  z-index: 38;
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 8px 18px;
+  background: color-mix(in srgb, var(--bg-elev) 94%, transparent);
+  backdrop-filter: saturate(1.2) blur(14px);
+  -webkit-backdrop-filter: saturate(1.2) blur(14px);
+  border-bottom: 1px solid var(--line);
+  box-shadow: var(--shadow-sm);
+}
+.edit-tools { display: flex; align-items: center; flex-wrap: wrap; gap: 3px; flex: 1; min-width: 0; }
+.edit-actions { display: flex; align-items: center; gap: 6px; margin-left: auto; }
+.edit-sep { width: 1px; height: 22px; background: var(--line); margin: 0 4px; }
+.edit-select {
+  height: 30px;
+  padding: 0 8px;
+  border: 1px solid var(--line);
+  border-radius: 7px;
+  background: var(--surface);
+  color: var(--text);
+  font-size: 12px;
+  outline: 0;
+}
+.edit-select:focus { border-color: var(--accent); }
+.edit-fmt {
+  height: 30px;
+  min-width: 30px;
+  padding: 0 8px;
+  border: 1px solid transparent;
+  border-radius: 7px;
+  background: transparent;
+  color: var(--text-soft);
+  font-size: 12px;
+  line-height: 1;
+  transition: background .15s, color .15s, border-color .15s;
+}
+.edit-fmt:hover, .edit-fmt:focus-visible { background: var(--surface); color: var(--text); border-color: var(--line); }
+.edit-fmt:active { background: var(--accent-soft); }
+.btn-sm { height: 32px; padding: 0 11px; font-size: 12px; border-radius: 8px; }
+.btn.active { background: var(--accent-soft); border-color: var(--accent); color: var(--accent); }
+body.source-mode .edit-tools { display: none; }
+body.source-mode .edit-actions { margin-left: 0; width: 100%; justify-content: flex-end; }
+
+.article.editing .article-inner { padding-top: 26px; }
+.article.editing .doc-metabar { margin-bottom: 18px; }
+.article.editing .doc-end { display: none; }
+
+.markdown-body[contenteditable="true"] {
+  display: block;
+  min-height: 48vh;
+  margin-top: 18px;
+  padding: 26px 30px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--surface);
+  box-shadow: var(--shadow-sm);
+  outline: none;
+  overflow-x: auto;
+  caret-color: var(--accent);
+  transition: border-color .18s, box-shadow .18s;
+}
+.markdown-body[contenteditable="true"]:focus {
+  border-color: color-mix(in srgb, var(--accent) 55%, var(--line));
+  box-shadow: 0 0 0 3px var(--accent-soft), var(--shadow-sm);
+}
+.markdown-body[contenteditable="true"] > :first-child { margin-top: 0; }
+.markdown-body[contenteditable="true"] > :last-child { margin-bottom: 0; }
+.markdown-body[contenteditable="true"] pre {
+  margin: 1.5em 0;
+  padding: 14px 16px;
+  overflow-x: auto;
+  background: var(--code-bg);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+}
+.markdown-body[contenteditable="true"] pre code {
+  display: block;
+  padding: 0;
+  background: transparent;
+  border: 0;
+  border-radius: 0;
+  white-space: pre;
+}
+.markdown-body[contenteditable="true"] img { cursor: default; }
+.markdown-body[contenteditable="true"] a { cursor: text; }
+.markdown-body[contenteditable="true"] .task-list-item input { cursor: default; }
+.markdown-body[contenteditable="true"] table { display: table; }
+
+.source-editor {
+  display: block;
+  width: 100%;
+  min-height: 62vh;
+  margin-top: 18px;
+  padding: 22px 24px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--surface);
+  color: var(--text);
+  font-family: var(--mono);
+  font-size: 13.5px;
+  line-height: 1.75;
+  resize: vertical;
+  outline: none;
+  box-shadow: var(--shadow-sm);
+  white-space: pre;
+  overflow: auto;
+  caret-color: var(--accent);
+  tab-size: 4;
+}
+.source-editor:focus {
+  border-color: color-mix(in srgb, var(--accent) 55%, var(--line));
+  box-shadow: 0 0 0 3px var(--accent-soft), var(--shadow-sm);
+}
+
 /* ---------------- 查找栏 ---------------- */
 
 .findbar {
@@ -1001,6 +1126,9 @@ body.dragging::after {
   .file-pill { max-width: 60%; }
   .findbar { right: 12px; left: 12px; width: auto; }
   .settings { right: 12px; left: 12px; width: auto; }
+  .edit-bar { padding: 8px 12px; }
+  .edit-toggle { width: 36px; padding: 0; }
+  .edit-toggle span { display: none; }
   .empty { padding: 9vh 22px 10vh; }
   .empty h1 { font-size: 30px; }
 }
@@ -1016,6 +1144,9 @@ body.dragging::after {
   .empty-hint { line-height: 1.8; }
   .markdown-body h1 { font-size: 1.7em; }
   .markdown-body h2 { font-size: 1.35em; }
+  .markdown-body[contenteditable="true"] { padding: 18px 16px; }
+  .source-editor { padding: 16px; font-size: 12.5px; }
+  .edit-fmt, .edit-select { height: 32px; }
   .metabar-tags { display: none; }
 }
 
@@ -1027,12 +1158,13 @@ body.dragging::after {
 
 @media print {
   .topbar, .sidebar, .scrim, .findbar, .settings, .toast, .drop-overlay, .lightbox,
-  #progress, .doc-metabar, .doc-end, .heading-anchor { display: none !important; }
+  #progress, .doc-metabar, .doc-end, .heading-anchor, .edit-bar, .source-editor { display: none !important; }
   html, body { background: #fff !important; color: #111 !important; }
   .app { display: block !important; }
   .main { padding: 0 !important; }
   .article-inner { max-width: none !important; padding: 0 !important; }
   .markdown-body { font-size: 11pt !important; line-height: 1.72 !important; color: #111 !important; }
+  .markdown-body[contenteditable="true"] { min-height: 0 !important; margin: 0 !important; padding: 0 !important; border: 0 !important; box-shadow: none !important; overflow: visible !important; background: transparent !important; }
   .markdown-body h1, .markdown-body h2, .markdown-body h3 { color: #111 !important; break-after: avoid; }
   .markdown-body a { color: #111 !important; text-decoration: underline; }
   .markdown-body pre { border: 1px solid #ddd !important; background: #f6f6f6 !important; }

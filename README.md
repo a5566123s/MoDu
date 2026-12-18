@@ -6,7 +6,7 @@
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 ![Platform](https://img.shields.io/badge/platform-Windows%2010%2F11%20x64-0078D4.svg)
 
-**English:** MoDu is a lightweight, local-first Markdown reader for Windows 10/11. It is a portable app built on WebView2, with a single-file browser fallback. Download binaries from [Releases](https://github.com/a5566123s/MoDu/releases/latest).
+**English:** MoDu is a lightweight, local-first Markdown reader and WYSIWYG editor for Windows 10/11. It is a portable app built on WebView2, with a single-file browser fallback. Download binaries from [Releases](https://github.com/a5566123s/MoDu/releases/latest).
 
 ![墨读界面](screenshot.png)
 
@@ -18,11 +18,13 @@
 - 建议完整解压到一个固定文件夹再使用；如果之后移动了文件夹，右键菜单脚本需要重新运行一次。
 - 未签名程序首次运行可能触发 SmartScreen，选择「更多信息 → 仍要运行」即可。
 
-> v1.0.1 修复了通过「打开文件」选择 md 后不显示内容的问题。现在选好文件后页面会重新加载一次再显示，这是正常的。
+> v1.1.0 新增即见即所得编辑模式：点击顶部「编辑」即可在渲染后的正文上修改，桌面版支持保存回原文件。
 
 ## 功能
 
 - **专注阅读的排版**：中文行高、版心宽度、无衬线 / 衬线字体可调，浅色 / 深色 / 跟随系统。
+- **即见即所得编辑**：直接在渲染后的正文上修改，支持标题、加粗、斜体、删除线、引用、列表、代码、链接、分隔线；也可以切到 Markdown 源码。
+- **写回文件**：桌面版保存回原文件（没有本地路径时另存为）；网页版下载编辑后的副本。
 - **文档大纲**：自动提取标题，滚动时高亮当前章节，点击即可跳转。
 - **GFM 渲染**：表格、任务清单、删除线、自动链接、代码块、引用、折叠块。
 - **代码高亮与复制**：常见语言自动识别，代码块右上角一键复制。
@@ -49,11 +51,24 @@ Windows 不会自动把新程序设为默认程序。二选一：
 - 双击 `Set-Default-App.bat`，在弹出窗口中选择「墨读 Markdown 阅读器」，勾选「始终」。如果列表里没有，点「更多应用」→「在这台电脑上查找其他应用」，手动选择 `墨读.exe`。
 - 右键 `.md` 文件 →「打开方式」→「选择其他应用」→ 墨读 →「始终使用」。
 
+### 编辑与保存
+
+1. 打开文档后，点击顶部「编辑」，或按 `Ctrl + E`。
+2. 直接在渲染后的正文里修改；工具栏支持段落样式、加粗、斜体、删除线、引用、列表、行内代码、代码块、链接、分隔线和撤销 / 重做。
+3. 点击工具栏里的「源码」可切换到 Markdown 源码模式，适合精确调整表格、任务清单或原始 HTML；再点一次回到所见即所得。
+4. 点击「保存」或按 `Ctrl + S`。
+   - 桌面版：写回当前文件；文档没有本地路径时弹出「另存为」。
+   - 网页版 / 单文件版：下载一份编辑后的 `.md` 副本，不会覆盖原文件。
+
+![编辑模式](screenshot-edit.png)
+
 ### 键盘快捷键
 
 | 操作 | 快捷键 |
 | --- | --- |
 | 打开文件 | `Ctrl + O` |
+| 进入 / 退出编辑并保存 | `Ctrl + E` |
+| 保存编辑内容 | `Ctrl + S` |
 | 在文档中查找 | `Ctrl + F` |
 | 收起 / 展开大纲 | `Ctrl + B` |
 | 放大 / 缩小字号 | `Ctrl + +` / `Ctrl + -` |
@@ -104,6 +119,9 @@ Windows 11 的右键菜单可能收在「显示更多选项」里。不需要时
 - 不支持 Mermaid；mermaid 代码块会按普通代码显示。
 - 通过拖入或单文件网页版打开时，无法读取相对路径图片。
 - 浏览器兜底模式无法通过「打开方式」直接打开文件。
+- 所见即所得模式需要把 HTML 转回 Markdown，复杂表格、原始 HTML、嵌套列表等格式可能会有轻微重排；需要逐字控制时请使用「源码」模式。
+- 保存时统一写为 UTF-8；已有文件的 UTF-8 BOM 和 CRLF 换行会尽量保留。
+- 另存为到其他目录后，文档里的相对图片和相对链接需要随文件一起移动。
 - 未做代码签名，SmartScreen 可能提示。
 
 ## 从源码构建
@@ -128,7 +146,7 @@ powershell -ExecutionPolicy Bypass -File .\build.ps1
 dist\
 ├─ 墨读\                          可直接运行的便携目录
 ├─ 墨读-网页版.html                单文件网页版
-└─ MoDu-v1.0.1-win-x64.zip        发布压缩包（ASCII 文件名，兼容 GitHub Release）
+└─ MoDu-v1.1.0-win-x64.zip        发布压缩包（ASCII 文件名，兼容 GitHub Release）
 ```
 
 可选参数：
@@ -155,7 +173,7 @@ dist\
 │  ├─ styles.css
 │  ├─ sample.md / sample.js
 │  ├─ assets/
-│  └─ vendor/                 marked / DOMPurify / highlight.js
+│  └─ vendor/                 marked / DOMPurify / highlight.js / Turndown
 ├─ src/
 │  ├─ MarkdownReader.cs       WinForms + WebView2 原生外壳
 │  └─ app.manifest
@@ -177,13 +195,15 @@ dist\
 2. 提交并推送一个 `vX.Y.Z` 标签。
 3. GitHub Actions 会运行构建脚本，并把 `dist/*.zip` 自动附加到对应的 GitHub Release。
 
-标签版本必须和源码里的程序集版本一致（`v1.0.1` 对应 `1.0.1.0`），否则工作流会失败。
+标签版本必须和源码里的程序集版本一致（`v1.1.0` 对应 `1.1.0.0`），否则工作流会失败。
 
 ## 第三方组件
 
 - [marked](https://github.com/markedjs/marked) — MIT
 - [DOMPurify](https://github.com/cure53/DOMPurify) — Apache-2.0 / MPL-2.0
 - [highlight.js](https://github.com/highlightjs/highlight.js) — BSD-3-Clause
+- [Turndown](https://github.com/mixmark-io/turndown) — MIT
+- [turndown-plugin-gfm](https://github.com/mixmark-io/turndown-plugin-gfm) — MIT
 
 完整许可证见 `licenses/` 和 `THIRD-PARTY-NOTICES.txt`。Microsoft Edge WebView2 的使用受微软相关条款约束。
 

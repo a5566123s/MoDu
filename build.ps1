@@ -223,7 +223,7 @@ Copy-Item -LiteralPath $webView2.Loader -Destination $OutDir -Force
 Copy-Item -Path (Join-Path $Root 'scripts\*.bat') -Destination $OutDir -Force
 Copy-Item -Path (Join-Path $Root 'scripts\*.ps1') -Destination $OutDir -Force
 
-foreach ($name in @('README.md', '使用说明.txt', 'screenshot.png', 'THIRD-PARTY-NOTICES.txt', 'LICENSE')) {
+foreach ($name in @('README.md', '使用说明.txt', 'screenshot.png', 'screenshot-edit.png', 'THIRD-PARTY-NOTICES.txt', 'LICENSE')) {
     $source = Join-Path $Root $name
     if (Test-Path -LiteralPath $source) {
         Copy-Item -LiteralPath $source -Destination $OutDir -Force
@@ -238,9 +238,11 @@ $stylesCss = Read-Utf8 (Join-Path $AppSource 'styles.css')
 $markedJs = Read-Utf8 (Join-Path $AppSource 'vendor\marked.min.js')
 $purifyJs = Read-Utf8 (Join-Path $AppSource 'vendor\purify.min.js')
 $highlightJs = Read-Utf8 (Join-Path $AppSource 'vendor\highlight.min.js')
+$turndownJs = Read-Utf8 (Join-Path $AppSource 'vendor\turndown.js')
+$turndownGfmJs = Read-Utf8 (Join-Path $AppSource 'vendor\turndown-plugin-gfm.js')
 $appJs = Read-Utf8 (Join-Path $AppSource 'app.js')
 
-foreach ($js in @($markedJs, $purifyJs, $highlightJs, $appJs, $sampleJs)) {
+foreach ($js in @($markedJs, $purifyJs, $highlightJs, $turndownJs, $turndownGfmJs, $appJs, $sampleJs)) {
     if ($js.IndexOf('</script>', [System.StringComparison]::OrdinalIgnoreCase) -ge 0) {
         throw '内联脚本中包含 </script>，无法安全生成单文件网页版。'
     }
@@ -253,6 +255,8 @@ $singleHtml = $indexHtml.Replace('<link rel="stylesheet" href="styles.css">', "<
 $singleHtml = $singleHtml.Replace('<script src="vendor/marked.min.js"></script>', "<script>`n$markedJs`n</script>")
 $singleHtml = $singleHtml.Replace('<script src="vendor/purify.min.js"></script>', "<script>`n$purifyJs`n</script>")
 $singleHtml = $singleHtml.Replace('<script src="vendor/highlight.min.js"></script>', "<script>`n$highlightJs`n</script>")
+$singleHtml = $singleHtml.Replace('<script src="vendor/turndown.js"></script>', "<script>`n$turndownJs`n</script>")
+$singleHtml = $singleHtml.Replace('<script src="vendor/turndown-plugin-gfm.js"></script>', "<script>`n$turndownGfmJs`n</script>")
 $singleHtml = $singleHtml.Replace('<script src="sample.js"></script>', "<script>`n$inlineSample`n</script>")
 $singleHtml = $singleHtml.Replace('<script src="app.js"></script>', "<script>`n$appJs`n</script>")
 

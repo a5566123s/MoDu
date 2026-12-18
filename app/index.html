@@ -36,6 +36,10 @@
     </div>
   </div>
   <div class="topbar-actions">
+    <button id="editBtn" class="btn btn-ghost edit-toggle" title="编辑当前文档 (Ctrl+E)" hidden>
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16Z"/><path d="m13.5 6.5 4 4"/></svg>
+      <span>编辑</span>
+    </button>
     <button id="findBtn" class="icon-btn" title="在文档中查找 (Ctrl+F)" aria-label="查找">
       <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="m16 16 4 4"/></svg>
     </button>
@@ -113,6 +117,38 @@
       </div>
     </section>
 
+    <div class="edit-bar" id="editBar" hidden>
+      <div class="edit-tools" role="toolbar" aria-label="编辑工具栏">
+        <select id="blockSelect" class="edit-select" title="段落样式" aria-label="段落样式">
+          <option value="p">正文</option>
+          <option value="h1">标题 1</option>
+          <option value="h2">标题 2</option>
+          <option value="h3">标题 3</option>
+        </select>
+        <span class="edit-sep"></span>
+        <button type="button" class="edit-fmt" data-cmd="bold" title="加粗 (Ctrl+B)"><b>B</b></button>
+        <button type="button" class="edit-fmt" data-cmd="italic" title="斜体 (Ctrl+I)"><i>I</i></button>
+        <button type="button" class="edit-fmt" data-cmd="strikeThrough" title="删除线"><s>S</s></button>
+        <span class="edit-sep"></span>
+        <button type="button" class="edit-fmt" data-cmd="formatBlock" data-value="blockquote" title="引用">引用</button>
+        <button type="button" class="edit-fmt" data-cmd="insertUnorderedList" title="无序列表">• 列表</button>
+        <button type="button" class="edit-fmt" data-cmd="insertOrderedList" title="有序列表">1. 列表</button>
+        <span class="edit-sep"></span>
+        <button type="button" class="edit-fmt" data-cmd="inlineCode" title="行内代码">&lt;/&gt;</button>
+        <button type="button" class="edit-fmt" data-cmd="codeBlock" title="代码块">代码块</button>
+        <button type="button" class="edit-fmt" data-cmd="link" title="插入链接">链接</button>
+        <button type="button" class="edit-fmt" data-cmd="insertHorizontalRule" title="分隔线">分隔线</button>
+        <span class="edit-sep"></span>
+        <button type="button" class="edit-fmt" data-cmd="undo" title="撤销">↶</button>
+        <button type="button" class="edit-fmt" data-cmd="redo" title="重做">↷</button>
+      </div>
+      <div class="edit-actions">
+        <button type="button" class="btn btn-ghost btn-sm" id="sourceToggle" title="切换 Markdown 源码">源码</button>
+        <button type="button" class="btn btn-ghost btn-sm" id="editCancel">取消</button>
+        <button type="button" class="btn btn-primary btn-sm" id="editSave">保存</button>
+      </div>
+    </div>
+
     <article class="article" id="article" hidden>
       <div class="article-inner">
         <div class="doc-metabar">
@@ -128,6 +164,7 @@
           <span class="metabar-tags" id="metaTags"></span>
         </div>
         <div id="content" class="markdown-body"></div>
+        <textarea id="sourceEditor" class="source-editor" hidden spellcheck="false" aria-label="Markdown 源码"></textarea>
         <div class="doc-end"><span>完</span></div>
       </div>
     </article>
@@ -211,6 +248,8 @@
 <script src="vendor/marked.min.js"></script>
 <script src="vendor/purify.min.js"></script>
 <script src="vendor/highlight.min.js"></script>
+<script src="vendor/turndown.js"></script>
+<script src="vendor/turndown-plugin-gfm.js"></script>
 <script src="sample.js"></script>
 <script src="app.js"></script>
 </body>

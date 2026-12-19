@@ -640,6 +640,7 @@
     var clean = sanitizeMarkdownHtml(html);
 
     els.content.innerHTML = clean;
+    normalizeExternalLinks(els.content);
 
     if (state.meta.title && !els.content.querySelector('h1')) {
       var h = document.createElement('h1');
@@ -1331,6 +1332,7 @@
       html = '<pre>' + escapeHtml(bodyMarkdown) + '</pre>';
     }
     els.content.innerHTML = sanitizeMarkdownHtml(html);
+    normalizeExternalLinks(els.content);
 
     $$('li > input[type="checkbox"]', els.content).forEach(function (box) {
       var li = box.parentElement;
@@ -2037,10 +2039,63 @@
      内容交互与拖放
      ------------------------------------------------------------ */
 
+  var lastExternalOpen = { url: '', time: 0 };
+
+  function getExternalUrl(href) {
+    var h = String(href == null ? '' : href).trim();
+    if (!h || h.charAt(0) === '#') return '';
+    if (h.charAt(0) === '/' && h.charAt(1) !== '/') return '';
+    if (/^https?:\/\//i.test(h) || /^mailto:/i.test(h)) return h;
+    if (h.indexOf('//') === 0) return 'https:' + h;
+    if (/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(h)) return 'mailto:' + h;
+    var match = h.match(/^(?:www\.)?((?:[a-z0-9](?:[a-z0-9-]*[a-z0-9])?\.)+([a-z]{2,24}))(?::\d+)?(?:[/?#].*)?$/i);
+    if (match) {
+      var tld = match[2].toLowerCase();
+      var tlds = ['com', 'cn', 'org', 'net', 'edu', 'gov', 'io', 'ai', 'dev', 'app', 'co', 'me', 'info', 'top', 'xyz', 'tech', 'tv', 'cc', 'jp', 'uk', 'de', 'fr', 'ru', 'hk', 'tw', 'sg', 'au', 'ca', 'mil', 'int', 'biz', 'pro', 'site', 'online', 'store', 'blog', 'wiki', 'news', 'so', 'gg', 'ly', 'cloud', 'vip', 'ink', 'pub', 'art', 'design', 'shop', 'live', 'life', 'world', 'today', 'email', 'link'];
+      if (tlds.indexOf(tld) !== -1) return 'https://' + h;
+    }
+    return '';
+  }
+
+  function normalizeExternalLinks(root) {
+    $$('a[href]', root).forEach(function (a) {
+      var url = getExternalUrl(a.getAttribute('href') || '');
+      if (!url) return;
+      a.setAttribute('href', url);
+      a.setAttribute('target', '_blank');
+      a.setAttribute('rel', 'noopener noreferrer');
+    });
+  }
+
+  function openExternalUrl(url) {
+    if (!url) return;
+    var now = Date.now();
+    if (lastExternalOpen.url === url && now - lastExternalOpen.time < 700) return;
+    lastExternalOpen.url = url;
+    lastExternalOpen.time = now;
+    if (isNative) {
+      if (!postNativeMessage('open-external:' + base64Utf8(url))) {
+        toast('无法调用系统默认浏览器', 'error');
+      }
+      return;
+    }
+    window.open(url, '_blank', 'noopener,noreferrer');
+  }
+
   function bindContentEvents() {
     els.content.addEventListener('click', function (e) {
+      var a = e.target.closest('a');
       if (state.editing) {
-        if (e.target.closest('a')) e.preventDefault();
+        if (a) {
+          var editExternal = getExternalUrl(a.getAttribute('href') || '');
+          if (editExternal && (e.ctrlKey || e.metaKey)) {
+            e.preventDefault();
+            openExternalUrl(editExternal);
+          } else {
+            e.preventDefault();
+            if (editExternal) toast('编辑模式下按住 Ctrl 再点击链接可在浏览器打开');
+          }
+        }
         return;
       }
       var img = e.target.closest('img');
@@ -2049,10 +2104,15 @@
         openLightbox(img);
         return;
       }
-      var a = e.target.closest('a');
       if (!a) return;
       var href = a.getAttribute('href') || '';
       if (href.charAt(0) === '#') return;
+      var external = getExternalUrl(href);
+      if (external) {
+        e.preventDefault();
+        openExternalUrl(external);
+        return;
+      }
       if (!state.baseUrl) return;
       if (/^(?:[a-z][a-z0-9+.-]*:|\/\/)/i.test(href)) return;
       if (!/\.(md|markdown|mdown|mkd)(?:[?#].*)?$/i.test(href)) {

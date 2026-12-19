@@ -193,6 +193,30 @@ async function focusEndOfFirstParagraph(page) {
     assert(opened.text.includes('第一行') && opened.text.includes('第二行'), 'CRLF body decoded');
     results.push('UTF-8 BOM/CRLF/Chinese path/emoji open correctly');
 
+    // 3b. External link variants are normalized to target=_blank system-browser URLs.
+    const linkFile = path.join(workDir, 'links.md');
+    fs.writeFileSync(linkFile, '# Links\n\n[HTTPS](https://example.com)\n\n[www](www.example.com/path)\n\n[proto](//example.com)\n\n[mail](mailto:a@example.com)\n\n[local](other.md)\n', 'utf8');
+    await page.goto(APP_URL, { waitUntil: 'load' });
+    await sleep(250);
+    const linkInput = await page.$('#hiddenFileInput');
+    await linkInput.uploadFile(linkFile);
+    await page.waitForFunction(() => !document.getElementById('article').hidden && document.getElementById('content').textContent.includes('HTTPS'), { timeout: 5000 });
+    await sleep(250);
+    const links = await page.evaluate(() => [...document.querySelectorAll('#content a[href]')].map(a => ({
+      text: a.textContent.trim(), href: a.getAttribute('href'), target: a.getAttribute('target')
+    })));
+    const byText = Object.fromEntries(links.map(l => [l.text, l]));
+    assert.strictEqual(byText.HTTPS.href, 'https://example.com', 'https link kept');
+    assert.strictEqual(byText.HTTPS.target, '_blank', 'https link opens outside');
+    assert.strictEqual(byText.www.href, 'https://www.example.com/path', 'www-only link normalized');
+    assert.strictEqual(byText.www.target, '_blank', 'www link opens outside');
+    assert.strictEqual(byText.proto.href, 'https://example.com', 'protocol-relative link normalized');
+    assert.strictEqual(byText.proto.target, '_blank', 'protocol-relative link opens outside');
+    assert.strictEqual(byText.mail.href, 'mailto:a@example.com', 'mailto kept');
+    assert.strictEqual(byText.mail.target, '_blank', 'mailto opens outside');
+    assert.strictEqual(byText.local.target, null, 'relative .md link stays in-app');
+    results.push('external link variants normalize to system-browser URLs');
+
     // 4. New blank document: create, cancel returns to home; create, type, save downloads.
     await page.goto(APP_URL, { waitUntil: 'load' });
     await sleep(300);

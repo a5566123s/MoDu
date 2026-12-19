@@ -12,8 +12,8 @@ using Microsoft.Web.WebView2.WinForms;
 [assembly: AssemblyProduct("墨读")]
 [assembly: AssemblyDescription("简洁、纯本地的 Windows Markdown 阅读器")]
 [assembly: AssemblyCompany("")]
-[assembly: AssemblyVersion("1.3.0.0")]
-[assembly: AssemblyFileVersion("1.3.0.0")]
+[assembly: AssemblyVersion("1.3.1.0")]
+[assembly: AssemblyFileVersion("1.3.1.0")]
 
 namespace MoDu
 {
@@ -238,6 +238,23 @@ namespace MoDu
             catch (ArgumentException) { return; }
             if (message == null) return;
 
+            if (message.StartsWith("open-external:", StringComparison.Ordinal))
+            {
+                try
+                {
+                    string url = Encoding.UTF8.GetString(
+                        Convert.FromBase64String(message.Substring("open-external:".Length)));
+                    if (!OpenExternal(url))
+                    {
+                        PostError("无法用系统默认浏览器打开链接。请检查 Windows 默认浏览器设置。");
+                    }
+                }
+                catch
+                {
+                    PostError("链接地址无效，无法打开。");
+                }
+                return;
+            }
             if (message.StartsWith("save:", StringComparison.Ordinal))
             {
                 SaveDocument(message.Substring("save:".Length), false, false);
@@ -553,7 +570,10 @@ namespace MoDu
         private void OnNewWindowRequested(object sender, CoreWebView2NewWindowRequestedEventArgs e)
         {
             e.Handled = true;
-            OpenExternal(e.Uri);
+            if (!OpenExternal(e.Uri))
+            {
+                PostError("无法用系统默认浏览器打开链接：" + e.Uri);
+            }
         }
 
         private void OnPermissionRequested(object sender, CoreWebView2PermissionRequestedEventArgs e)
@@ -567,9 +587,9 @@ namespace MoDu
             if (!string.IsNullOrEmpty(title)) Text = title;
         }
 
-        private static void OpenExternal(string url)
+        private static bool OpenExternal(string url)
         {
-            if (string.IsNullOrEmpty(url)) return;
+            if (string.IsNullOrEmpty(url)) return false;
             try
             {
                 Uri uri = new Uri(url);
@@ -577,11 +597,32 @@ namespace MoDu
                     uri.Scheme == Uri.UriSchemeHttps ||
                     uri.Scheme == Uri.UriSchemeMailto)
                 {
-                    System.Diagnostics.Process.Start(
-                        new System.Diagnostics.ProcessStartInfo(url) { UseShellExecute = true });
+                    string target = uri.AbsoluteUri;
+                    try
+                    {
+                        System.Diagnostics.Process.Start(
+                            new System.Diagnostics.ProcessStartInfo(target) { UseShellExecute = true });
+                        return true;
+                    }
+                    catch
+                    {
+                        // 某些默认浏览器/Shell 关联会让 Process.Start 抛错，
+                        // 用 Windows 自带的 URL 处理器再试一次。
+                        string safe = target.Replace("\"", "%22");
+                        System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(
+                            "rundll32.exe",
+                            "url.dll,FileProtocolHandler \"" + safe + "\"")
+                        {
+                            UseShellExecute = false,
+                            CreateNoWindow = true,
+                            WindowStyle = System.Diagnostics.ProcessWindowStyle.Hidden
+                        });
+                        return true;
+                    }
                 }
             }
             catch { }
+            return false;
         }
 
         private void PostError(string message)
